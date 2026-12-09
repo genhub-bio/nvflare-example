@@ -2,17 +2,27 @@
 
 import math
 import random
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
-def clone_repository(url, path):
-    """Clone a remote repository unless a local Gen repository already exists."""
+@contextmanager
+def repository_path(url, path=None):
+    """Preserve supplied repositories; clean up only run-owned downloads."""
+    if path is not None:
+        path = Path(path).expanduser().resolve()
+        if not (path / ".gen" / "gen.db").is_file():
+            raise ValueError(f"Not an existing Gen repository: {path}")
+        yield path
+        return
+
     import gen
 
-    path = Path(path).expanduser().resolve()
-    if not (path / ".gen" / "gen.db").is_file():
+    with TemporaryDirectory(prefix="nvflare-example-") as temporary:
+        path = Path(temporary) / "repository"
         gen.clone(url, path=path)
-    return path
+        yield path
 
 
 def open_repository(path):

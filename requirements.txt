@@ -1,4 +1,4 @@
 torch
 numpy
-gen==0.5.1
+gen==0.5.3
 nvflare
