@@ -14,11 +14,22 @@ python job.py
 ```
 
 The defaults run **160 training genomes and 40 held-out evaluation genomes per client** (320 training and 80 evaluation
-genomes total), one local epoch, and one federated round. `site-1` uses `organization-a`, and `site-2` uses
-`organization-b`. Before training, Python clones
-`https://www.genhub.bio/api/repos/organization-a/nvflare-data` into `organization-a` and
-`https://www.genhub.bio/api/repos/organization-b/nvflare-data` into `organization-b` using `gen.clone`.
-Existing local Gen repositories are reused. Both local repository directories are deleted when the run ends, including on failure. Use `--org_a_repo` and `--org_b_repo` to choose other local paths; these directories are also deleted.
+genomes total), one local epoch, and one federated round. By default, Python clones
+`https://www.genhub.bio/api/repos/organization-a/nvflare-data` for `site-1` and
+`https://www.genhub.bio/api/repos/organization-b/nvflare-data` for `site-2` using `gen.clone`.
+Each download uses a separate temporary directory owned by the run. These temporary directories are removed
+when the run ends, including on setup, download, or training failure.
+
+Use `--org_a_repo` and `--org_b_repo` to select existing local Gen repositories:
+
+```bash
+python job.py --org_a_repo /path/to/organization-a --org_b_repo /path/to/organization-b
+```
+
+Supplied paths must contain `.gen/gen.db`; missing or invalid repositories cause an error without cloning
+into those paths. Supplied repositories and all other files in their directories are preserved on both success
+and failure. You can supply just one path and use a temporary example download for the other organization.
+Existing `organization-a/` and `organization-b/` directories are only used when explicitly selected.
 
 ## Benchmarking
 
@@ -71,5 +82,13 @@ produce a strided regional-pooling CNN (v4) model. The checkpoint records the ch
 - `model.py`: shared CNN, full-sequence encoding, and device helpers.
 - `predict.py`: score FASTA sequences with the saved CNN.
 - `benchmark_full_sequences.py`: local timing using the same model.
-- `organization-a/`, `organization-b/`: local Gen repositories and source data.
+- `organization-a/`, `organization-b/`: optional existing local Gen repositories, selected with the repository flags.
 - `models/global_model.pt`: generated federated CNN checkpoint.
+
+## Tests
+
+Run repository preservation and temporary download cleanup tests without installing training dependencies:
+
+```bash
+python3 -m unittest -v test_repository_cleanup
+```

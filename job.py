@@ -2,14 +2,13 @@
 
 import argparse
 import shlex
-import shutil
 import time
 from contextlib import ExitStack
 from pathlib import Path
 
 import torch
 from client import positive_int
-from data import clone_repository
+from data import repository_path
 from model import create_model, model_spec
 
 from nvflare.app_opt.pt.recipes.fedavg import FedAvgRecipe
@@ -18,22 +17,26 @@ from nvflare.recipe import SimEnv, add_final_global_evaluation, set_per_site_con
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--org_a_repo", type=Path, default=Path(__file__).resolve().parent / "organization-a")
-    parser.add_argument("--org_b_repo", type=Path, default=Path(__file__).resolve().parent / "organization-b")
+    parser.add_argument(
+        "--org_a_repo", type=Path,
+        help="Existing organization A Gen repository (preserved); default: temporary example download",
+    )
+    parser.add_argument(
+        "--org_b_repo", type=Path,
+        help="Existing organization B Gen repository (preserved); default: temporary example download",
+    )
     parser.add_argument("--num_rounds", type=positive_int, default=1)
     parser.add_argument("--num_samples", type=positive_int, default=160, help="Training genomes per client")
     parser.add_argument("--eval_samples", type=positive_int, default=40, help="Held-out genomes per client")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     args = parser.parse_args()
     with ExitStack() as repositories:
-        args.org_a_repo = clone_repository(
-            "https://www.genhub.bio/api/repos/organization-a/nvflare-data", args.org_a_repo
+        args.org_a_repo = repositories.enter_context(
+            repository_path("https://www.genhub.bio/api/repos/organization-a/nvflare-data", args.org_a_repo)
         )
-        repositories.callback(shutil.rmtree, args.org_a_repo)
-        args.org_b_repo = clone_repository(
-            "https://www.genhub.bio/api/repos/organization-b/nvflare-data", args.org_b_repo
+        args.org_b_repo = repositories.enter_context(
+            repository_path("https://www.genhub.bio/api/repos/organization-b/nvflare-data", args.org_b_repo)
         )
-        repositories.callback(shutil.rmtree, args.org_b_repo)
         spec = model_spec()
         train_args = (
             f" --num_samples {args.num_samples} --eval_samples {args.eval_samples}"
