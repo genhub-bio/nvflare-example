@@ -77,7 +77,7 @@ produce a strided regional-pooling CNN (v4) model. The checkpoint records the ch
 ## Run on data with a learnable signal
 
 The scores in the example GenHub repositories are random, so no model can predict them. To see the CNN learn a
-real relationship, generate synthetic repositories and train on those:
+relationship, generate synthetic repositories and train on those:
 
 ```bash
 python make_signal_data.py
@@ -86,8 +86,21 @@ python job.py --num_rounds 50 --device cpu \
 python plot_mse.py   # saves models/mse.png
 ```
 
-Both organizations share ten causal haplotypes in a 20 kb genome, each raising or lowering the score. With 50
-rounds, held-out MSE falls to about 22, compared with about 222 for always predicting the training mean.
+The reference is the first 20 kb of *E. coli* K-12 (U00096.3); the variants and scores are made up. Each of 200
+samples per organization carries:
+
+- each of ten causal haplotypes with probability one half. A haplotype is 30 substitutions inside one 100 bp window,
+  and both organizations share the same ten.
+- random background substitutions, about one per kilobase (at most 1000), which have no effect.
+
+Its score is 50, plus or minus half the effect of each causal haplotype depending on whether it carries it (effects
+range from -14 to +16), plus Gaussian noise with a standard deviation of 4.
+
+For the whole 4.6 Mb genome, pass `--genome_length 4641652` to `make_signal_data.py` and train for 100 rounds,
+which takes about an hour on a laptop.
+
+With 50 rounds on 20 kb, held-out MSE falls to about 14, compared with about 266 for always predicting the training
+mean.
 
 ## Files
 
