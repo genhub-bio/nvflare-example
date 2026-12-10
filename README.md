@@ -74,8 +74,32 @@ the previous checkpoint. Earlier checkpoints (v1/v2/v3) are incompatible; rerun 
 produce a strided regional-pooling CNN (v4) model. The checkpoint records the channel and region counts used for prediction.
 
 
+## Local run on data with a known signal (no NVFlare)
+
+The scores in the example GenHub repositories are random, so no model can predict them. To see the CNN recover a
+real relationship, generate synthetic data and train locally:
+
+```bash
+python -m pip install torch numpy gen==0.5.3
+python make_signal_data.py   # writes signal-data/organization-a and organization-b
+python train_local.py        # about 3 minutes on a laptop CPU
+```
+
+Both organizations share ten causal haplotypes (30 substitutions within a 100 bp window), each with an additive
+effect between -14 and +16 on the score. Random background SNPs and Gaussian noise are added. The genome is 20 kb;
+at 100 kb the same model did not learn the signal from 320 training genomes.
+
+`train_local.py` runs federated averaging in a single process using the same model and data loading as the NVFlare
+client. With the default seed it reaches a held-out R² of about 0.9 (MSE about 24, against 224 for predicting the
+mean) and ranks all ten causal windows at the top, with the correct signs.
+
+It uses Adam. With `client.py`'s SGD optimizer the model did not learn this data in 15 rounds, so change the
+optimizer before expecting the same result from `job.py`.
+
 ## Files
 
+- `make_signal_data.py`: synthetic Gen repositories with a known genotype-to-score model (`truth.json`).
+- `train_local.py`: single-process federated training and causal-window recovery.
 - `job.py`: federated recipe, per-client settings, timing, and checkpoint export.
 - `client.py`: full-sequence datasets, local training, evaluation, and timings.
 - `data.py`: Gen sample selection and validation.
