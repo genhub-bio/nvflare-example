@@ -57,8 +57,8 @@ The client reads complete DNA sequences from each organization's Gen repository 
 by default) as the regression target. Unscored samples are excluded, and scored samples are split reproducibly into
 training and held-out evaluation sets. Every A/C/G/T base in each selected genome is encoded and used.
 
-The CNN learns local sequence patterns with two convolutional layers, then averages features across 100 ordered
-regions to preserve coarse position within the genome before predicting a score. Overlapping chunks and activation
+The CNN learns local sequence patterns with two convolutional layers, then averages features within ordered
+regions of about 200 bases to preserve position within the genome before predicting a score. Overlapping chunks and activation
 checkpointing keep memory use manageable while preserving context across chunk boundaries. Training uses one complete
 genome per optimizer step and one local epoch per federated round.
 

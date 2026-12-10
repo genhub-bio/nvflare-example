@@ -43,11 +43,11 @@ class FullSequenceRegressor(nn.Module):
         self.output.weight.mul_(scale)
         self.output.bias.mul_(scale).add_(mean)
 
-    def chunk_sum(self, bases, begin, end):
-        """Sum selected feature positions from an input aligned to 100-base windows."""
+    def chunk_features(self, bases, begin, end):
+        """Return selected feature positions from an input aligned to 100-base windows."""
         one_hot = F.one_hot(bases.long(), num_classes=4).float().T.unsqueeze(0)
         one_hot = F.pad(one_hot, (0, (-bases.numel()) % self.WINDOW_SIZE))
-        return self.encoder(one_hot)[..., begin:end].sum(dim=-1)
+        return self.encoder(one_hot)[0, :, begin:end]
 
     def forward(self, bases):
         if bases.ndim != 1 or not bases.numel():
@@ -55,32 +55,29 @@ class FullSequenceRegressor(nn.Module):
         length = bases.numel()
         windows = (length + self.WINDOW_SIZE - 1) // self.WINDOW_SIZE
         chunk_windows = max(1, self.chunk_size // self.WINDOW_SIZE)
-        regional_features = []
-        for region in range(self.regions):
-            start, stop = region * windows // self.regions, (region + 1) * windows // self.regions
-            if start == stop:
-                # Keep a fixed shape when there are fewer output windows than regions.
-                regional_features.append(self.output.weight.new_zeros(1, self.encoder[0].out_channels))
-                continue
-            pooled = None
-            for begin in range(start, stop, chunk_windows):
-                end = min(begin + chunk_windows, stop)
-                # Keep window alignment and context across chunk and region boundaries.
-                left = max(0, begin - self.FEATURE_HALO)
-                right = min(windows, end + self.FEATURE_HALO)
-                args = (
-                    bases[left * self.WINDOW_SIZE:min(length, right * self.WINDOW_SIZE)],
-                    begin - left,
-                    end - left,
-                )
-                if self.training and torch.is_grad_enabled():
-                    # Recompute chunk activations during backward to bound training memory.
-                    value = checkpoint(self.chunk_sum, *args, use_reentrant=False)
-                else:
-                    value = self.chunk_sum(*args)
-                pooled = value if pooled is None else pooled + value
-            regional_features.append(pooled / (stop - start))
-        return self.output(torch.cat(regional_features, dim=-1)).reshape(())
+        # Region r covers windows [r * windows // regions, (r + 1) * windows // regions).
+        counts = (torch.arange(self.regions + 1) * windows // self.regions).diff()
+        region_of_window = torch.repeat_interleave(torch.arange(self.regions), counts).to(bases.device)
+        sums = self.output.weight.new_zeros(self.regions, self.encoder[0].out_channels)
+        for begin in range(0, windows, chunk_windows):
+            end = min(begin + chunk_windows, windows)
+            # Keep window alignment and context across chunk boundaries.
+            left = max(0, begin - self.FEATURE_HALO)
+            right = min(windows, end + self.FEATURE_HALO)
+            args = (
+                bases[left * self.WINDOW_SIZE:min(length, right * self.WINDOW_SIZE)],
+                begin - left,
+                end - left,
+            )
+            if self.training and torch.is_grad_enabled():
+                # Recompute chunk activations during backward to bound training memory.
+                features = checkpoint(self.chunk_features, *args, use_reentrant=False)
+            else:
+                features = self.chunk_features(*args)
+            sums = sums.index_add(0, region_of_window[begin:end], features.T)
+        # Regions without a window (very short genomes) stay zero.
+        pooled = sums / counts.clamp(min=1).to(sums.device).unsqueeze(1)
+        return self.output(pooled.reshape(1, -1)).reshape(())
 
 
 def encode_sequence(sequence):

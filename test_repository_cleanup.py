@@ -43,6 +43,7 @@ class RepositoryCleanupTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("cleanup_test_job", Path(__file__).with_name("job.py"))
         self.job = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.job)
+        self.job.region_count = Mock(return_value=100)
         # Keep checkpoint output inside the test's disposable directory.
         self.job.__file__ = str(self.root / "job.py")
 
