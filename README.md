@@ -83,6 +83,7 @@ real relationship, generate synthetic repositories and train on those:
 python make_signal_data.py
 python job.py --num_rounds 50 --device cpu \
   --org_a_repo signal-data/organization-a --org_b_repo signal-data/organization-b
+python plot_mse.py   # saves models/mse.png
 ```
 
 Both organizations share ten causal haplotypes in a 20 kb genome, each raising or lowering the score. With 50
@@ -91,6 +92,7 @@ rounds, held-out MSE falls to about 22, compared with about 222 for always predi
 ## Files
 
 - `make_signal_data.py`: synthetic Gen repositories whose scores depend on their DNA.
+- `plot_mse.py`: plot held-out MSE per round from the last run.
 - `job.py`: federated recipe, per-client settings, timing, and checkpoint export.
 - `client.py`: full-sequence datasets, local training, evaluation, and timings.
 - `data.py`: Gen sample selection and validation.
