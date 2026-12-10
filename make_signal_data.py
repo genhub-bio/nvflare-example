@@ -6,11 +6,10 @@ window) shared by both organizations, each with its own additive effect.
     score = 50 + sum(effect * (carried - 0.5)) + Gaussian noise
 
 Every sample also gets random background substitutions that do not affect the score.
-The truth is written to truth.json so that a trained model can be checked against it.
+The genome is short (20 kb) so that the CNN can learn this from a few hundred samples.
 """
 
 import argparse
-import json
 import random
 from pathlib import Path
 
@@ -21,6 +20,10 @@ WINDOW = 100
 HAPLOTYPE_SNPS = 30
 EFFECTS = (16, -14, 12, -11, 10, -9, 8, -7, 6, -5)
 BASELINE = 50.0
+GENOME_LENGTH = 20_000
+BACKGROUND_SNPS = 20
+NOISE = 4.0
+SAMPLES_PER_ORGANIZATION = 200
 
 
 def substitute(base, rng):
@@ -43,17 +46,17 @@ def causal_loci(reference, rng):
     return loci
 
 
-def sample_genotypes(reference, loci, num_samples, background_snps, noise, rng):
+def sample_genotypes(reference, loci, rng):
     """Return one ({position: alt}, score) per sample."""
     causal_windows = {locus["start"] // WINDOW for locus in loci}
     samples = []
-    for _ in range(num_samples):
+    for _ in range(SAMPLES_PER_ORGANIZATION):
         variants = {}
-        while len(variants) < background_snps:
+        while len(variants) < BACKGROUND_SNPS:
             position = rng.randrange(len(reference))
             if position // WINDOW not in causal_windows:
                 variants[position] = substitute(reference[position], rng)
-        score = BASELINE + rng.gauss(0, noise)
+        score = BASELINE + rng.gauss(0, NOISE)
         for locus in loci:
             carried = rng.random() < 0.5
             score += locus["effect"] * (carried - 0.5)
@@ -100,29 +103,17 @@ def build_repository(directory, reference, samples):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, default=Path("signal-data"))
-    parser.add_argument("--num_samples", type=int, default=200, help="Samples per organization")
-    parser.add_argument("--genome_length", type=int, default=20_000)
-    parser.add_argument("--background_snps", type=int, default=20, help="Non-causal SNPs per sample")
-    parser.add_argument("--noise", type=float, default=4.0, help="Standard deviation of score noise")
-    parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
     if args.output.exists():
         parser.error(f"{args.output} already exists; remove it or choose another --output")
-    if args.genome_length < len(EFFECTS) * WINDOW:
-        parser.error(f"--genome_length must be at least {len(EFFECTS) * WINDOW}")
 
-    rng = random.Random(args.seed)
-    reference = "".join(rng.choices("ACGT", k=args.genome_length))
+    rng = random.Random(1)
+    reference = "".join(rng.choices("ACGT", k=GENOME_LENGTH))
     loci = causal_loci(reference, rng)
     for organization in ("organization-a", "organization-b"):
-        samples = sample_genotypes(reference, loci, args.num_samples, args.background_snps, args.noise, rng)
+        samples = sample_genotypes(reference, loci, rng)
         build_repository(args.output / organization, reference, samples)
         print(f"Wrote {len(samples)} scored samples to {args.output / organization}", flush=True)
-    truth = {"seed": args.seed, "baseline": BASELINE, "noise": args.noise, "loci": loci}
-    (args.output / "truth.json").write_text(json.dumps(truth, indent=2) + "\n")
-    signal = sum(effect ** 2 for effect in EFFECTS) / 4
-    print(f"Best achievable held-out MSE is about {args.noise ** 2:.0f}; "
-          f"predicting the mean gives about {signal + args.noise ** 2:.0f}")
 
 
 if __name__ == "__main__":
