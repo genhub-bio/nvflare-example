@@ -64,6 +64,13 @@ def sample_rows(samples, score_key="Score"):
         yield str(sequence), score
 
 
+def region_count(path, region_size=200):
+    """Number of model regions needed to keep each one about `region_size` bases long."""
+    [sample, *_], _ = split_samples(open_repository(path))
+    [(sequence, _)] = sample_rows([sample])
+    return math.ceil(len(sequence) / region_size)
+
+
 def dna_sequence(sequence):
     sequence = sequence.upper()
     if not sequence or set(sequence) - set("ACGT"):

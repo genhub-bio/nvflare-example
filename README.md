@@ -57,8 +57,8 @@ The client reads complete DNA sequences from each organization's Gen repository 
 by default) as the regression target. Unscored samples are excluded, and scored samples are split reproducibly into
 training and held-out evaluation sets. Every A/C/G/T base in each selected genome is encoded and used.
 
-The CNN learns local sequence patterns with two convolutional layers, then averages features across 100 ordered
-regions to preserve coarse position within the genome before predicting a score. Overlapping chunks and activation
+The CNN learns local sequence patterns with two convolutional layers, then averages features within ordered
+regions of about 200 bases to preserve position within the genome before predicting a score. Overlapping chunks and activation
 checkpointing keep memory use manageable while preserving context across chunk boundaries. Training uses one complete
 genome per optimizer step and one local epoch per federated round.
 
@@ -74,8 +74,38 @@ the previous checkpoint. Earlier checkpoints (v1/v2/v3) are incompatible; rerun 
 produce a strided regional-pooling CNN (v4) model. The checkpoint records the channel and region counts used for prediction.
 
 
+## Run on data with a learnable signal
+
+The scores in the example GenHub repositories are random, so no model can predict them. To see the CNN learn a
+relationship, generate synthetic repositories and train on those:
+
+```bash
+python make_signal_data.py
+python job.py --num_rounds 50 --device cpu \
+  --org_a_repo signal-data/organization-a --org_b_repo signal-data/organization-b
+python plot_mse.py   # saves models/mse.png
+```
+
+The reference is the first 20 kb of *E. coli* K-12 (U00096.3); the variants and scores are made up. Each of 200
+samples per organization carries:
+
+- each of ten causal haplotypes with probability one half. A haplotype is 30 substitutions inside one 100 bp window,
+  and both organizations share the same ten.
+- random background substitutions, about one per kilobase (at most 1000), which have no effect.
+
+Its score is 50, plus or minus half the effect of each causal haplotype depending on whether it carries it (effects
+range from -14 to +16), plus Gaussian noise with a standard deviation of 4.
+
+For the whole 4.6 Mb genome, pass `--genome_length 4641652` to `make_signal_data.py` and train for 100 rounds,
+which takes about an hour on a laptop.
+
+With 50 rounds on 20 kb, held-out MSE falls to about 14, compared with about 266 for always predicting the training
+mean.
+
 ## Files
 
+- `make_signal_data.py`: synthetic Gen repositories whose scores depend on their DNA.
+- `plot_mse.py`: plot held-out MSE per round from the last run.
 - `job.py`: federated recipe, per-client settings, timing, and checkpoint export.
 - `client.py`: full-sequence datasets, local training, evaluation, and timings.
 - `data.py`: Gen sample selection and validation.

@@ -8,7 +8,7 @@ import time
 
 import torch
 from data import open_repository, sample_rows, split_samples
-from model import create_model, encode_sequence, select_device, synchronize
+from model import DEFAULT_REGIONS, create_model, encode_sequence, select_device, synchronize
 from torch.utils.data import DataLoader
 
 import nvflare.client as flare
@@ -96,6 +96,7 @@ def main():
     parser.add_argument("--score_key", default="Score")
     parser.add_argument("--num_samples", type=positive_int, default=160)
     parser.add_argument("--eval_samples", type=positive_int, default=40)
+    parser.add_argument("--regions", type=positive_int, default=DEFAULT_REGIONS)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     args = parser.parse_args()
     threads = min(4, os.cpu_count() or 1)
@@ -119,7 +120,7 @@ def main():
         f"held-out training-mean baseline MSE={baseline_mse:.4f}",
         flush=True,
     )
-    model = create_model().to(device)
+    model = create_model(regions=args.regions).to(device)
     while flare.is_running():
         incoming = flare.receive()
         model.load_state_dict(incoming.params)

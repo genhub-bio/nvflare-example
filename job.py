@@ -8,7 +8,7 @@ from pathlib import Path
 
 import torch
 from client import positive_int
-from data import repository_path
+from data import region_count, repository_path
 from model import create_model, model_spec
 
 from nvflare.app_opt.pt.recipes.fedavg import FedAvgRecipe
@@ -37,14 +37,16 @@ def main():
         args.org_b_repo = repositories.enter_context(
             repository_path("https://www.genhub.bio/api/repos/organization-b/nvflare-data", args.org_b_repo)
         )
-        spec = model_spec()
+        # Both sites share one reference, so either repository gives the genome length.
+        regions = region_count(args.org_a_repo)
+        spec = model_spec(regions=regions)
         train_args = (
             f" --num_samples {args.num_samples} --eval_samples {args.eval_samples}"
-            f" --device {args.device}"
+            f" --device {args.device} --regions {regions}"
         )
         recipe = FedAvgRecipe(
             name="multiple-organizations",
-            model=create_model(),
+            model=create_model(regions=regions),
             min_clients=2,
             num_rounds=args.num_rounds,
             train_script="client.py",
