@@ -14,7 +14,7 @@ python job.py
 ```
 
 The defaults run **160 training genomes and 40 held-out evaluation genomes per client** (320 training and 80 evaluation
-genomes total), one local epoch, and one federated round. By default, Python clones
+genomes total) for **10 federated rounds**, with one local epoch per round. By default, Python clones
 `https://www.genhub.bio/api/repos/organization-a/nvflare-data` for `site-1` and
 `https://www.genhub.bio/api/repos/organization-b/nvflare-data` for `site-2` using `gen.clone`.
 Each download uses a separate temporary directory owned by the run. These temporary directories are removed
