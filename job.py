@@ -25,7 +25,7 @@ def main():
         "--org_b_repo", type=Path,
         help="Existing organization B Gen repository (preserved); default: temporary example download",
     )
-    parser.add_argument("--num_rounds", type=positive_int, default=1)
+    parser.add_argument("--num_rounds", type=positive_int, default=10)
     parser.add_argument("--num_samples", type=positive_int, default=160, help="Training genomes per client")
     parser.add_argument("--eval_samples", type=positive_int, default=40, help="Held-out genomes per client")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
